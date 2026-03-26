@@ -70,6 +70,24 @@ docs/
 3. **SOLID Principles**: Dependency injection, interface segregation
 4. **Security**: Never commit secrets (use appsettings.secrets.json, key vault)
 
+## Build Verification
+
+**CRITICAL**: After every code change, verify the project builds successfully:
+
+```bash
+cd src
+dotnet build
+```
+
+**Do not proceed** to the next step if the build fails. If errors occur:
+
+1. Check compile error messages
+2. Verify using statements are correct
+3. Ensure namespaces match references
+4. Check for missing dependencies or package references
+
+This prevents cascading errors and ensures code quality at every step.
+
 ## AI Collaboration Patterns
 
 When working with Claude on this project:

@@ -1,3 +1,6 @@
+using PlayStationTrophy.Services;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add service defaults & Aspire client integrations.
@@ -5,9 +8,22 @@ builder.AddServiceDefaults();
 
 // Add services to the container.
 builder.Services.AddProblemDetails();
-
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+
+// Register service interfaces
+// TODO: Implement concrete service classes in Phase 3
+builder.Services.AddScoped<IPlayStationAuthService>(sp =>
+    throw new NotImplementedException("IPlayStationAuthService implementation pending"));
+
+builder.Services.AddScoped<ITrophyService>(sp =>
+    throw new NotImplementedException("ITrophyService implementation pending"));
+
+builder.Services.AddScoped<IPlayStationApiClient>(sp =>
+    throw new NotImplementedException("IPlayStationApiClient implementation pending"));
+
+// Add health checks
+builder.Services.AddHealthChecks()
+    .AddCheck("basic", () => new HealthCheckResult(HealthStatus.Healthy, "Basic health check"));
 
 var app = builder.Build();
 
@@ -19,29 +35,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-string[] summaries = ["Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"];
-
-app.MapGet("/", () => "API service is running. Navigate to /weatherforecast to see sample data.");
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast = Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+// Map health check endpoints
+app.MapHealthChecks("/health");
+app.MapHealthChecks("/health/live");
 
 app.MapDefaultEndpoints();
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
