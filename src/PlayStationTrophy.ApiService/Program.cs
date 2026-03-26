@@ -35,10 +35,6 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-// Map health check endpoints
-app.MapHealthChecks("/health");
-app.MapHealthChecks("/health/live");
-
 app.MapDefaultEndpoints();
 
 app.Run();
