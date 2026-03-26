@@ -2,16 +2,20 @@
 
 ## Project Overview
 
-PSN Trophy Viewer is a web application that fetches and displays PlayStation Network trophies using the PlayStation Trophies API v2. Built with C# (.NET 10) backend and modern frontend, deployed as Azure Static Web App with CI/CD.
+PlayStation Trophy Viewer is a full-stack web application that fetches and displays PlayStation Network trophies using the PlayStation Trophies API v2. Built with C# .NET 10, Blazor WASM frontend, and Aspire for orchestration/observability. Deployed to Azure with GitHub Actions CI/CD.
 
 ## Architecture Principles
 
 ### Technology Stack
 
 - **Backend**: C# .NET 10 with clean architecture
-- **Frontend**: Blazor (preferred for seamless C# integration) or modern Vite/React
+- **Frontend**: Blazor WebAssembly (WASM)
+- **Orchestration**: .NET Aspire for distributed app management
 - **External API**: PlayStation Trophies API v2
-- **Deployment**: Azure Static Web App with GitHub Actions CI/CD
+- **Caching**: Redis (via Aspire)
+- **Logging**: Serilog (via ServiceDefaults)
+- **Observability**: OpenTelemetry (via ServiceDefaults)
+- **Deployment**: Azure Static Web App + Container Registry
 - **Authentication**: PSN OAuth flow with token management
 
 ### Code Standards
@@ -27,18 +31,22 @@ PSN Trophy Viewer is a web application that fetches and displays PlayStation Net
 
 ```
 src/
-├── Backend/
-│   ├── PSN.Api/              # API layer
-│   ├── PSN.Core/             # Business logic & entities
-│   ├── PSN.Infrastructure/    # External services, DB
-│   └── PSN.Api.Tests/        # Unit tests
-├── Frontend/
-│   ├── blazor-app/ or vite-app/
-│   └── public/
+├── PlayStationTrophy.AppHost/           # Aspire orchestration
+├── PlayStationTrophy.ServiceDefaults/   # Shared config, logging, telemetry
+├── PlayStationTrophy.ApiService/        # API with layered structure
+│   ├── Models/                          # Domain models, exceptions
+│   ├── Services/                        # Business logic
+│   ├── Controllers/                     # HTTP endpoints
+│   └── Program.cs
+├── PlayStationTrophy.Web/               # Blazor WASM frontend
+│   ├── Components/
+│   ├── wwwroot/
+│   └── Program.cs
+└── PlayStationTrophy.Tests/             # NUnit tests
 docs/
-├── ARCHITECTURE.md           # System design
+├── ARCHITECTURE.md           # System design with Aspire
 ├── API-INTEGRATION.md        # PlayStation API setup
-└── DEPLOYMENT.md             # Azure setup guide
+└── DEPLOYMENT.md             # Azure deployment guide
 ```
 
 #### C# Best Practices

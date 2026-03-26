@@ -2,85 +2,122 @@
 
 ## Overview
 
-PlayStation Trophy Viewer uses a modern layered architecture with clear separation of concerns:
+PlayStation Trophy Viewer uses a **distributed application architecture** with .NET Aspire orchestration. The design combines clean layered architecture for domain logic with Aspire's service orchestration, logging, and observability.
+
+### Distributed Application Structure
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│           PlayStationTrophy.AppHost (Aspire Orchestration)   │
+├──────────────────────────────────────────────────────────────┤
+│  - Registers PlayStationTrophy.ApiService                    │
+│  - Registers PlayStationTrophy.Web (frontend)                │
+│  - Registers Redis cache                                     │
+│  - Configures health checks                                  │
+│  - Manages service discovery                                 │
+└──────────────────────────────────────────────────────────────┘
+        │                           │                    │
+        ▼                           ▼                    ▼
+┌──────────────────┐  ┌────────────────────┐  ┌─────────────┐
+│ ApiService       │  │ Web (Blazor WASM)  │  │ Redis Cache │
+│ (ASP.NET Core)   │  │                    │  │             │
+└──────────────────┘  └────────────────────┘  └─────────────┘
+```
+
+## Service Defaults
+
+**PlayStationTrophy.ServiceDefaults** provides shared infrastructure:
+
+- **Serilog Logging**: Structured logging with JSON output
+- **OpenTelemetry**: Distributed tracing and metrics
+- **Service Discovery**: Built-in naming resolution between services
+- **Resilience Policies**: Retry, circuit breaker, timeout handling
+- **Health Checks**: Readiness and liveness probes
+
+All services inherit these defaults via `builder.AddServiceDefaults()` in Program.cs.
+
+## Domain Architecture (Within PlayStationTrophy.ApiService)
+
+The API service uses a clean layered architecture:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                        Frontend (Blazor/Vite)               │
-│                    Runs in browser (WASM)                   │
+│           PlayStationTrophy.Web (Blazor WASM)               │
+│                  Runs in browser                            │
 └────────────────┬────────────────────────────────┬───────────┘
-                 │ HTTP/REST                      │ HTTP/REST
+                 │ HTTP/REST                      │
 ┌────────────────▼────────────────────────────────▼───────────┐
-│                   ASP.NET Core API Layer                     │
-│                    (PSN.Api project)                         │
+│         PlayStationTrophy.ApiService (ASP.NET Core)         │
 ├─────────────────────────────────────────────────────────────┤
-│  Controllers │ DTOs │ Validation │ CORS │ Error Handling   │
+│  Controllers/ - HTTP endpoints, request/response handling   │
+│  Services/ - Business logic, interfaces                     │
+│  Models/ - Domain entities, exceptions                      │
 ├─────────────────────────────────────────────────────────────┤
-│  Domain Services (ITrophyService, IPlayStationAuthService)  │
-│                    (PSN.Core project)                        │
-├─────────────────────────────────────────────────────────────┤
-│  Infrastructure Services (IPlayStationApiClient, etc)       │
-│              Caching │ External APIs                         │
-│                  (PSN.Infrastructure project)                │
+│  Program.cs - DI container, middleware configuration        │
 └─────────────────────────────────────────────────────────────┘
            │                              │
-           │ HTTP REST                    │ Distributed Cache
+           │ HTTP REST                    │ Redis Connection
            ▼                              ▼
     ┌──────────────────┐         ┌──────────────┐
     │  PlayStation API │         │  Redis Cache │
-    │   (m.np...)      │         │              │
+    │   (m.np...)      │         │  (Aspire)    │
     └──────────────────┘         └──────────────┘
 ```
 
 ## Layer Responsibilities
 
-### PSN.Api (Presentation Layer)
+### Controllers (Presentation Layer)
+
+**Location**: `PlayStationTrophy.ApiService/Controllers/`
 
 **Responsibilities**:
 
 - Handle HTTP requests/responses
 - Request validation and error responses
-- CORS, authentication headers
-- Convert domain models to API DTOs
-- Scalar/OpenAPI documentation
+- CORS, authentication headers, rate limiting
+- Convert domain models to API DTOs (request/response contracts)
+- OpenAPI/Swagger documentation
 
-**Key Files**:
+**Key Skills**:
 
-- `Controllers/` - Request handlers
-- `Dtos/` - API request/response models
-- `Program.cs` - Dependency injection, middleware
+- Fast request routing
+- Proper HTTP status codes
+- Cleaner DTOs vs domain models
 
-### PSN.Core (Domain Layer)
+### Services (Business Logic Layer)
+
+**Location**: `PlayStationTrophy.ApiService/Services/`
+
+**Responsibilities**:
+
+- Core business logic (trophy retrieval, caching strategy)
+- Service interfaces for dependency injection
+- Authentication and token management
+- External API client integration
+- Error handling and logging
+
+**Key Services**:
+
+- `IPlayStationAuthService` - OAuth2 token exchange
+- `ITrophyService` - Trophy data retrieval with caching
+- `IPlayStationApiClient` - PlayStation API communication
+
+### Models (Domain Layer)
+
+**Location**: `PlayStationTrophy.ApiService/Models/`
 
 **Responsibilities**:
 
 - Domain entities and value objects
-- Business logic interfaces
 - Custom exceptions
 - No external dependencies
-- Pure domain models
+- Pure domain models (POCO classes)
 
-**Key Files**:
+**Key Types**:
 
-- `Models/` - Domain entities
-- `Services/` - Service interfaces
-- `Exceptions/` - Custom exceptions
-
-### PSN.Infrastructure (Infrastructure Layer)
-
-**Responsibilities**:
-
-- External API client implementation
-- Caching logic
-- HTTP communication
-- Data transformation
-- Authentication token management
-
-**Key Files**:
-
-- `PlayStationApi/` - PlayStation API client
-- Caching strategies
-- DTO mapping to domain models
+- `TrophyTitle`, `Trophy`, `TrophyProfileSummary` - Domain entities
+- `PsnException`, `PsnAuthenticationException`, `PsnApiRateLimitException` - Custom exceptions
+- `Result<T>` - Success/failure pattern
 
 ## Data Flow
 
@@ -119,40 +156,63 @@ PlayStation Trophy Viewer uses a modern layered architecture with clear separati
 
 ## Design Patterns Used
 
-### Service Pattern
+### Result<T> Pattern
 
-Services provide business logic abstraction:
+Operations return typed results instead of throwing exceptions:
 
 ```csharp
 public interface ITrophyService
 {
-    Task<Result<IEnumerable<TrophyTitle>>> GetUserTrophyTitlesAsync(...);
+    Task<Result<IEnumerable<TrophyTitle>>> GetUserTrophyTitlesAsync(string userId);
 }
-```
 
-### Result<T> Pattern
-
-Operations return typed results instead of throwing:
-
-```csharp
-var result = await service.GetTrophiesAsync();
+// Usage
+var result = await trophyService.GetUserTrophyTitlesAsync("user123");
 if (result.Success)
 {
-    ProcessData(result.Data!);
+    DisplayTitles(result.Data!);
 }
 else
 {
-    HandleError(result.Error!);
+    DisplayError(result.Error!);
 }
 ```
+
+Benefits:
+
+- Explicit success/failure paths
+- No hidden exceptions
+- Easier testing and mocking
+
+### Service Layer Pattern
+
+Business logic abstracted into interfaces, injected into controllers:
+
+```csharp
+public class TrophiesController(ITrophyService trophyService) : ControllerBase
+{
+    [HttpGet("{userId}/titles")]
+    public async Task<ActionResult> GetTitles(string userId)
+    {
+        var result = await trophyService.GetUserTrophyTitlesAsync(userId);
+        return result.Success ? Ok(result.Data) : BadRequest(result.Error);
+    }
+}
+```
+
+Benefits:
+
+- Loose coupling between layers
+- Easy to test (mock ITrophyService)
+- Dependency injection container handles lifecycle
 
 ### Dependency Injection
 
 All dependencies injected via constructor to enable:
 
-- Testability (mock services)
-- Loose coupling
-- Configuration-based selection
+- **Testability**: Mock services for unit tests
+- **Loose Coupling**: No direct instantiation
+- **Configuration**: Change implementations via DI container
 
 ### Caching Strategy
 
@@ -167,7 +227,7 @@ All dependencies injected via constructor to enable:
 
 ### Exception Hierarchy
 
-```
+```csharp
 Exception
 ├── PsnException (all PSN-related)
 │   ├── PsnAuthenticationException (token/auth issues)
@@ -175,15 +235,20 @@ Exception
 │   └── PsnApiException (general API errors)
 ```
 
+All custom exceptions inherit from `PsnException` and are defined in `PlayStationTrophy.ApiService/Models/Exceptions/`.
+
 ### API Error Response
 
 ```json
 {
+  "status": 400,
   "message": "Failed to fetch trophy titles",
-  "statusCode": 400,
-  "details": "Invalid user ID"
+  "details": "Invalid user ID",
+  "timestamp": "2024-03-26T10:30:00Z"
 }
 ```
+
+Global exception handler in `Program.cs` catches all exceptions and returns appropriate HTTP status codes.
 
 ## Performance Considerations
 
@@ -269,16 +334,30 @@ Exception
 
 ### Development
 
-- Local .NET 10 SDK
-- Optional local Redis
-- Frontend dev server
+- **Local Aspire**: Run `PlayStationTrophy.AppHost` locally
+  - Orchestrates ApiService + Web + Redis
+  - OpenTelemetry dashboard for observability
+  - All logs and traces captured locally
 
 ### Staging/Production
 
-- Azure Static Web App (frontend)
-- Azure Container Instance or App Service (API)
-- Azure Cache for Redis
-- Azure Application Insights (monitoring)
+- **Aspire Deployment**: Azure Container Instances or App Service
+  - AppHost deployed to manage services
+  - Service discovery between ApiService and Web
+- **Frontend**: Azure Static Web App
+  - Blazor WASM served globally with CDN
+  - Automatic builds from main branch via GitHub Actions
+
+- **Backend**: Azure Container Instance
+  - PlayStationTrophy.ApiService in Docker container
+  - Auto-scaling based on load
+
+- **Cache**: Azure Cache for Redis
+  - Distributed caching across instances
+
+- **Monitoring**: Azure Application Insights
+  - Collection point for OpenTelemetry traces
+  - Logs, metrics, and alerts
 
 ## Future Enhancements
 

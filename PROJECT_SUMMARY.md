@@ -29,61 +29,78 @@ This project is a **full-stack web application** for PlayStation Network trophy 
 
 **Status**: ✅ All markdown documentation reviewed and approved for initial commit
 
-### ⏳ Phase 2: Scaffold Initial .NET 10 Solution (Next)
+### ⏳ Phase 2: Architecture & Organization (Next)
 
-**What Will Be Created**: `src/Backend/` with 4-project clean architecture
+**Current Project Structure**: Aspire-based distributed application
 
-- **PSN.Core** - Domain models, interfaces, exceptions (no dependencies)
-- **PSN.Infrastructure** - External API clients, caching, authentication
-- **PSN.Api** - ASP.NET Core REST API, controllers, middleware
-- **PSN.Api.Tests** - NUnit unit tests with Moq
+- **PlayStationTrophy.AppHost** - Orchestrates Redis, ApiService, and Web frontend
+- **PlayStationTrophy.ServiceDefaults** - Shared configuration, logging, telemetry, resilience
+- **PlayStationTrophy.ApiService** - ASP.NET Core API with organized layers (Models, Services, Controllers)
+- **PlayStationTrophy.Web** - Blazor WebAssembly frontend
+- **PlayStationTrophy.Tests** - NUnit unit tests
 
-**Key Components**:
+**What Will Be Organized**:
 
-- .NET 10 application with Aspire
-- OAuth2 authentication service (npsso → access token exchange)
-- Trophy service with Redis caching & rate limiting
-- Controllers for 4 core endpoints (titles, details, earned, summary)
-- Error handling, logging (Serilog), CORS, security headers
-- Swagger API documentation
+1. **Layer Structure** within PlayStationTrophy.ApiService:
+   - `Models/` - Domain models, value objects, exceptions
+   - `Services/` - Business logic, interfaces, authentication, trophy service
+   - `Controllers/` - HTTP endpoints, DTOs, validation
+   - `Program.cs` - Dependency injection, middleware configuration
 
-**Estimated Time**: 2-3 hours
+2. **Service Defaults** (shared):
+   - Serilog structured logging
+   - OpenTelemetry observability
+   - Service discovery and resilience policies
+   - Health checks configuration
+
+3. **AppHost Orchestration**:
+   - Redis cache setup
+   - Service registration and dependencies
+   - Health check endpoints
+
+**Estimated Time**: 1 hour (already scaffolded, just needs organization)
 
 ### ⏳ Phase 3: Implement Backend Services (After Phase 2)
 
-**What Will Be Built**:
+**What Will Be Built** in `PlayStationTrophy.ApiService`:
 
-- PlayStation API client (3 core endpoints)
-- Authentication service with token refresh
-- Trophy service with intelligent caching (1h/24h/30m TTLs)
-- Rate limit handling (300 req/15min backoff)
-- Structured logging integration
-- NUnit tests for services
+- **Models/**: Domain entities, custom exceptions, value objects
+- **Services/**:
+  - `IPlayStationAuthService` - OAuth2 token exchange and refresh
+  - `ITrophyService` - Trophy retrieval with Redis caching
+  - `IPlayStationApiClient` - External API communication
+- **Controllers/**: REST endpoints for trophies (titles, details, earned, summary)
+- **Error Handling**: Custom exceptions, global exception handler, structured logging
+- **Rate Limiting**: 300req/15min backoff strategy
+- **Test Suite**: NUnit tests in `PlayStationTrophy.Tests`
 
-**Estimated Time**: 2-3 hours
+**Estimated Time**: 4-6 hours
 
-### ⏳ Phase 4: Frontend Foundation (After Phase 2)
+### ⏳ Phase 4: Frontend Implementation (After Phase 3)
 
-**What Will Be Created**: `src/Frontend/` with Blazor WASM
+**What Will Be Built** in `PlayStationTrophy.Web` (Blazor WASM):
 
-- Index.razor with login form & trophy grid
-- HTTP client integration with backend
-- Responsive styling (Tailwind CSS)
-- Loading/error states
-- Alternative Vite + React option available
+- **Components**:
+  - Login component (npsso token input)
+  - Trophy grid display component
+  - Loading and error state components
+- **HTTP Client**: Typed HttpClient integration with PlayStationTrophy.ApiService
+- **Styling**: Responsive design with Tailwind CSS
+- **State Management**: Optional - Add as complexity requires
 
-**Estimated Time**: 2-3 hours
+**Estimated Time**: 3-4 hours
 
 ### ⏳ Phase 5: Testing & Deployment (Final)
 
 **What Will Be Setup**:
 
-- NUnit unit tests for services & controllers
-- Azure Static Web App configuration
-- GitHub Actions CI/CD pipeline
-- Container deployment for backend
-- Health checks & monitoring
-- Production hardening (secrets, env config)
+- **Unit Tests**: NUnit tests covering service logic and edge cases
+- **Integration Tests**: Test API endpoints with in-memory data
+- **Aspire Configuration**: Deploy AppHost locally and to Azure
+- **Azure Static Web App**: Deploy frontend
+- **Container Registry**: Push PlayStationTrophy.ApiService container
+- **CI/CD Pipeline**: GitHub Actions with health checks & testing
+- **Monitoring**: OpenTelemetry traces, logs, and metrics
 
 **Estimated Time**: 2-3 hours
 
@@ -145,16 +162,16 @@ dotnet new nunit -n PSN.Api.Tests
 
 **Estimated Time**: 30 minutes
 
-### Step 3: Implement Backend
+### Step 3: Organize and Implement Backend
 
-Build the 4-layer clean architecture:
+Build the layered structure within PlayStationTrophy.ApiService:
 
-- **PSN.Core**: Domain models, exceptions, service interfaces
-- **PSN.Infrastructure**: PlayStation API client, caching, authentication
-- **PSN.Api**: Controllers, DTOs, middleware, Serilog integration
-- **PSN.Api.Tests**: Unit tests for services
+- **PlayStationTrophy.ApiService/Models/**: Domain entities, exceptions, value objects
+- **PlayStationTrophy.ApiService/Services/**: Business logic (auth, trophy, API client)
+- **PlayStationTrophy.ApiService/Controllers/**: REST endpoints and DTOs
+- **PlayStationTrophy.Tests**: Unit tests covering all services
 
-**Estimated Time**: 4-6 hours
+Estimated Time\*\*: 5-7 hours
 
 ### Step 4: Implement Frontend
 
@@ -203,13 +220,15 @@ Once the .NET project is scaffolded, you can use Claude AI for:
 
 ## Technology Stack
 
-- **Backend**: C# .NET 10, ASP.NET Core 10
-- **Frontend**: Blazor WebAssembly (or Vite + React alternative)
+- **Runtime**: .NET 10, C#
+- **Backend**: ASP.NET Core 10 with Aspire orchestration
+- **Frontend**: Blazor WebAssembly
 - **External API**: PlayStation Trophies API v2
-- **Caching**: Redis
-- **Logging**: Serilog
+- **Caching**: Redis (via Aspire)
+- **Observability**: OpenTelemetry + Serilog structured logging
+- **Service Defaults**: Resilience, service discovery, health checks
 - **Testing**: NUnit with Moq
-- **Deployment**: Azure Static Web App + Container Instances
+- **Deployment**: Azure Static Web App + Container Registry
 - **CI/CD**: GitHub Actions
 
 ## Key Deliverables
@@ -250,13 +269,13 @@ Go through the markdown files in this order to understand the design:
 5. 📦 `docs/DEPLOYMENT.md` - Cloud & CI/CD setup
 6. 🎯 `README.md` - Full feature overview
 
-### Implementation Phase (12-16 hours)
+### Implementation Phase (14-18 hours)
 
-1. **Scaffold** (30 min) - Create .NET solution + 4 projects
-2. **Backend** (4-6 hrs) - Services, controllers, error handling
-3. **Frontend** (2-3 hrs) - Blazor WASM login & trophy grid
-4. **Testing** (1-2 hrs) - Unit tests for services
-5. **Deploy** (2-3 hrs) - Azure Static Web App + CI/CD
+1. **Organize** (1 hr) - Structure layers in ApiService with folders
+2. **Backend** (5-7 hrs) - Services, controllers, error handling, caching
+3. **Frontend** (3-4 hrs) - Blazor components, HTTP client integration
+4. **Testing** (1-2 hrs) - Unit tests for services, integration tests
+5. **Deploy** (2-3 hrs) - Azure Static Web App + CI/CD with Aspire
 
 ## Immediate Actions
 

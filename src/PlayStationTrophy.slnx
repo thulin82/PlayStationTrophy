@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="PlayStationTrophy.ApiService/PlayStationTrophy.ApiService.csproj" />
+  <Project Path="PlayStationTrophy.AppHost/PlayStationTrophy.AppHost.csproj" />
+  <Project Path="PlayStationTrophy.ServiceDefaults/PlayStationTrophy.ServiceDefaults.csproj" />
+  <Project Path="PlayStationTrophy.Tests/PlayStationTrophy.Tests.csproj" />
+  <Project Path="PlayStationTrophy.Web/PlayStationTrophy.Web.csproj" />
+</Solution>
